@@ -1,0 +1,31 @@
+# Configuration for the "Cart Goals" Shopify app.
+# `client_id`, `name`, `application_url` and `[auth]` are filled in by
+# `npm run config:link` (shopify app config link) when you connect the app
+# to your Partner account. Learn more: https://shopify.dev/docs/apps/tools/cli/configuration
+client_id = ""
+name = "Cart Goals"
+embedded = true
+
+[access_scopes]
+# write_discounts: create the automatic discount that runs our Discount Function
+# read_products: pick a gift product in the admin
+scopes = "read_products,write_discounts"
+
+[webhooks]
+api_version = "2026-10"
+
+  # Handled by: /app/routes/webhooks.app.uninstalled.tsx
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/app/uninstalled"
+  topics = ["app/uninstalled"]
+
+  # Handled by: /app/routes/webhooks.app.scopes_update.tsx
+  [[webhooks.subscriptions]]
+  topics = [ "app/scopes_update" ]
+  uri = "/webhooks/app/scopes_update"
+
+  # Mandatory compliance topics (required for the App Store).
+  # Handled by: /app/routes/webhooks.compliance.tsx
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/compliance"
+  compliance_topics = ["customers/data_request", "customers/redact", "shop/redact"]

@@ -1,0 +1,26 @@
+{%- comment -%}
+  App block: place the progress bar exactly where you want it
+  (cart page section, product page next to the buy buttons, any section that accepts apps).
+{%- endcomment -%}
+{%- comment -%} Settings written by the app (app-data metafield) and the current cart. {%- endcomment -%}
+{%- assign cart_goals_config = app.metafields.cart_goals.config.value -%}
+{%- if cart_goals_config -%}
+  <script type="application/json" data-cart-goals-config>{{ cart_goals_config | json }}</script>
+  <script type="application/json" data-cart-goals-cart>{{ cart | json }}</script>
+{%- endif -%}
+<div
+  class="cart-goals"
+  data-cart-goals-mount
+  data-context="{% if template.name == 'product' %}product{% else %}cart{% endif %}"
+  {{ block.shopify_attributes }}
+></div>
+
+{% schema %}
+{
+  "name": "t:bar.name",
+  "target": "section",
+  "javascript": "cart-goals.js",
+  "stylesheet": "cart-goals.css",
+  "settings": []
+}
+{% endschema %}

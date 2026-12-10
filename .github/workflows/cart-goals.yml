@@ -1,0 +1,28 @@
+name: cart-goals
+
+on:
+  push:
+    paths: ["apps/cart-goals/**", ".github/workflows/cart-goals.yml"]
+  pull_request:
+    paths: ["apps/cart-goals/**", ".github/workflows/cart-goals.yml"]
+
+defaults:
+  run:
+    working-directory: apps/cart-goals
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/cart-goals/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate && npx prisma migrate deploy
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
