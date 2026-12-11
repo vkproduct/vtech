@@ -1,0 +1,130 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Note that some adapters may set a maximum length for the String type by default, please ensure your strings are long
+// enough when changing adapters.
+// See https://www.prisma.io/docs/orm/reference/prisma-schema-reference#string for more information
+datasource db {
+  provider = "sqlite"
+  url      = "file:dev.sqlite"
+}
+
+model Session {
+  id            String    @id
+  shop          String
+  state         String
+  isOnline      Boolean   @default(false)
+  scope         String?
+  expires       DateTime?
+  accessToken   String
+  userId        BigInt?
+  firstName     String?
+  lastName      String?
+  email         String?
+  accountOwner  Boolean   @default(false)
+  locale        String?
+  collaborator  Boolean?  @default(false)
+  emailVerified Boolean?  @default(false)
+  refreshToken        String?
+  refreshTokenExpires DateTime?
+}
+
+// ---------------------------------------------------------------------------
+// Promo code limits
+// ---------------------------------------------------------------------------
+
+model ShopSettings {
+  shop          String   @id
+  locale        String   @default("en")
+  currencyCode  String   @default("USD")
+  countryCode   String   @default("US")
+  /// Cart and Checkout Validation created by the app (gid://shopify/Validation/…)
+  validationId  String?
+  validationError String?
+  updatedAt     DateTime @updatedAt
+}
+
+/// A store coupon the app manages. The coupon itself is created in Shopify admin.
+model ManagedCoupon {
+  id             String   @id @default(cuid())
+  shop           String
+  /// The merchant's own code discount (gid://shopify/DiscountCodeNode/…)
+  nativeId       String
+  /// App-owned code discount that replaces the native one in "own discount" mode
+  appDiscountId  String?
+  code           String
+  title          String
+  discountType   String   @default("")
+  enabled        Boolean  @default(true)
+  /// Orders per buyer; 0 = unlimited
+  usageLimit     Int      @default(1)
+  /// all | only | except
+  audienceMode   String   @default("all")
+  /// JSON array of customer tags
+  audienceTags   String   @default("[]")
+  /// limit (keep the store's own discount) | own (percent by collection)
+  mode           String   @default("limit")
+  orderPercent   String   @default("0")
+  /// JSON array of {id, title, percent}
+  categories     String   @default("[]")
+  excludeOnSale  Boolean  @default(true)
+  /// JSON snapshot of the native discount taken before "own discount" mode paused it
+  original       String?
+  backfilledAt   DateTime?
+  backfillCount  Int      @default(0)
+  syncedAt       DateTime?
+  syncError      String?
+  /// Number of identity hashes currently blocked
+  blockedCount   Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  usages   CouponUsage[]
+  refusals Refusal[]
+
+  @@unique([shop, nativeId])
+  @@index([shop, code])
+}
+
+/// One order that used a managed coupon.
+model CouponUsage {
+  id          String   @id @default(cuid())
+  shop        String
+  couponId    String
+  coupon      ManagedCoupon @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  orderId     String
+  orderName   String   @default("")
+  customerId  String?
+  /// Normalized email (lowercase, without +tag)
+  email       String?
+  /// Normalized phone, E.164 digits without "+"
+  phone       String?
+  /// false when the order was cancelled, deleted or the code was removed from it
+  active      Boolean  @default(true)
+  orderedAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([couponId, orderId])
+  @@index([shop, orderId])
+}
+
+/// A checkout where a managed code was refused.
+model Refusal {
+  id          String   @id @default(cuid())
+  shop        String
+  couponId    String?
+  coupon      ManagedCoupon? @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  code        String
+  /// limit | audience
+  reason      String
+  email       String?
+  phone       String?
+  customerId  String?
+  createdAt   DateTime @default(now())
+
+  @@index([shop, createdAt])
+}

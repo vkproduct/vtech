@@ -1,0 +1,17 @@
+api_version = "2026-10"
+
+[[extensions]]
+name = "t:name"
+handle = "promo-limits-checkout"
+type = "ui_extension"
+
+  # Shown right under the contact (email / phone) field.
+  # Checkout UI extensions on the information step need Shopify Plus; on other
+  # plans the validation function still blocks the order with its own message.
+  [[extensions.targeting]]
+  module = "./src/Checkout.tsx"
+  target = "purchase.checkout.contact.render-after"
+
+  [extensions.capabilities]
+  network_access = true
+  api_access = false

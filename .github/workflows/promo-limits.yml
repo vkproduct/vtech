@@ -1,0 +1,29 @@
+name: promo-limits
+
+on:
+  push:
+    paths: ["apps/promo-limits/**", ".github/workflows/promo-limits.yml"]
+  pull_request:
+    paths: ["apps/promo-limits/**", ".github/workflows/promo-limits.yml"]
+
+defaults:
+  run:
+    working-directory: apps/promo-limits
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/promo-limits/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate && npx prisma migrate deploy
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npx tsc -p extensions/promo-limits-checkout
+      - run: npm test
+      - run: npm run build

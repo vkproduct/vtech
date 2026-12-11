@@ -1,0 +1,32 @@
+query CartValidationsGenerateRunInput($audienceTags: [String!]! = []) {
+  buyerJourney {
+    step
+  }
+  localization {
+    language {
+      isoCode
+    }
+  }
+  cart {
+    buyerIdentity {
+      email
+      phone
+      customer {
+        id
+        email
+        hasTags(tags: $audienceTags) {
+          tag
+          hasTag
+        }
+      }
+    }
+    billingAddress {
+      phone
+    }
+    discountApplications {
+      metafield(namespace: "$app:promo-limits", key: "config") {
+        jsonValue
+      }
+    }
+  }
+}
