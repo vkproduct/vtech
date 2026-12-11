@@ -1,0 +1,4 @@
+{
+  "name": "Promo Limits: per-customer limit",
+  "description": "Blocks checkout when a buyer has used up a promo code or is not in its audience"
+}

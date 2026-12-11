@@ -1,0 +1,22 @@
+api_version = "2026-10"
+
+[[extensions]]
+name = "t:name"
+handle = "promo-limits-discount"
+type = "function"
+description = "t:description"
+
+  [[extensions.targeting]]
+  target = "cart.lines.discounts.generate.run"
+  input_query = "src/run.graphql"
+  export = "cart-lines-discounts-generate-run"
+
+  [extensions.build]
+  command = ""
+  path = "dist/function.wasm"
+
+  # Collections with their own percentage, written by the app to the discount's
+  # metafield `$app:promo-limits.vars` as {"collectionIds": [...]}.
+  [extensions.input.variables]
+  namespace = "$app:promo-limits"
+  key = "vars"

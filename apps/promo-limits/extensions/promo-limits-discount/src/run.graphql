@@ -1,0 +1,34 @@
+query CartLinesDiscountsGenerateRunInput($collectionIds: [ID!]! = []) {
+  triggeringDiscountCode
+  cart {
+    lines {
+      id
+      quantity
+      cost {
+        amountPerQuantity {
+          amount
+        }
+        compareAtAmountPerQuantity {
+          amount
+        }
+      }
+      merchandise {
+        __typename
+        ... on ProductVariant {
+          product {
+            inCollections(ids: $collectionIds) {
+              collectionId
+              isMember
+            }
+          }
+        }
+      }
+    }
+  }
+  discount {
+    discountClasses
+    metafield(namespace: "$app:promo-limits", key: "discount") {
+      jsonValue
+    }
+  }
+}
