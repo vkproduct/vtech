@@ -1,0 +1,21 @@
+{%- comment -%}
+  App embed: turn it on once (Theme editor -> App embeds) and the progress bar appears
+  automatically at the top of the cart page, in the cart drawer and under the
+  add-to-cart button, as configured in the app.
+{%- endcomment -%}
+{%- comment -%} Settings written by the app (app-data metafield) and the current cart. {%- endcomment -%}
+{%- assign cart_goals_config = app.metafields.cart_goals.config.value -%}
+{%- if cart_goals_config -%}
+  <script type="application/json" data-cart-goals-config>{{ cart_goals_config | json }}</script>
+  <script type="application/json" data-cart-goals-cart>{{ cart | json }}</script>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "t:embed.name",
+  "target": "body",
+  "javascript": "cart-goals.js",
+  "stylesheet": "cart-goals.css",
+  "settings": []
+}
+{% endschema %}
