@@ -1,0 +1,205 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:dev.sqlite"
+}
+
+model Session {
+  id            String    @id
+  shop          String
+  state         String
+  isOnline      Boolean   @default(false)
+  scope         String?
+  expires       DateTime?
+  accessToken   String
+  userId        BigInt?
+  firstName     String?
+  lastName      String?
+  email         String?
+  accountOwner  Boolean   @default(false)
+  locale        String?
+  collaborator  Boolean?  @default(false)
+  emailVerified Boolean?  @default(false)
+  refreshToken        String?
+  refreshTokenExpires DateTime?
+}
+
+// ---------------------------------------------------------------------------
+// Low stock alerts
+// ---------------------------------------------------------------------------
+
+/// Per-shop settings
+model ShopSettings {
+  shop              String    @id
+  locale            String    @default("en")
+  currencyCode      String    @default("USD")
+  timezone          String    @default("UTC")
+  shopName          String    @default("")
+
+  // What counts as low stock
+  defaultThreshold  String    @default("5")
+  /// 0 = off; flag items whose stock lasts fewer than N days at the current sales rate
+  daysThreshold     Int       @default(0)
+  /// sum = total of the selected locations; each = every location separately
+  locationMode      String    @default("sum")
+  skipInactive      Boolean   @default(true)
+  /// Sales window for the forecast, 1..365 days
+  periodDays        Int       @default(30)
+  /// Reorder enough to cover this many days
+  coverDays         Int       @default(30)
+  /// vendor | metafield
+  supplierSource    String    @default("vendor")
+  supplierMetafield String    @default("custom.supplier")
+
+  // Notifications
+  notifyLow         Boolean   @default(true)
+  notifyOut         Boolean   @default(true)
+  notifyBack        Boolean   @default(false)
+  digestEnabled     Boolean   @default(true)
+  /// Local hour (shop time zone) after which the daily digest goes out
+  digestHour        Int       @default(8)
+  quietEnabled      Boolean   @default(false)
+  quietStart        Int       @default(21)
+  quietEnd          Int       @default(8)
+  emailEnabled      Boolean   @default(false)
+  /// Comma or newline separated
+  emails            String    @default("")
+  slackEnabled      Boolean   @default(false)
+  /// Slack incoming webhook URLs, one per line
+  slackWebhooks     String    @default("")
+  telegramEnabled   Boolean   @default(false)
+  telegramToken     String    @default("")
+  /// Chat ids, one per line; "chatId:topicId" for a forum topic
+  telegramChats     String    @default("")
+
+  // Runtime state
+  lastCheckAt       DateTime?
+  salesBackfilledAt DateTime?
+  /// Shop-local date (YYYY-MM-DD) of the last digest that went out
+  lastDigestDate    String?
+  /// "YYYY-MM-DD:recipient,recipient" — who already got today's digest (a retry skips them)
+  digestDelivered   String    @default("")
+  /// Do not retry delivery before this time (set after a failure)
+  retryAt           DateTime?
+  lastError         String?
+  lastErrorAt       DateTime?
+  lastSentAt        DateTime?
+  lowCount          Int       @default(0)
+  outCount          Int       @default(0)
+  updatedAt         DateTime  @updatedAt
+}
+
+/// Locations taken into account and their own "low" threshold
+model LocationSetting {
+  shop       String
+  locationId String
+  name       String
+  included   Boolean @default(true)
+  /// Empty = use the general threshold
+  threshold  String  @default("")
+
+  @@id([shop, locationId])
+}
+
+/// Threshold overrides: variant > product > collection. Threshold -1 excludes from tracking.
+model ThresholdRule {
+  id        String   @id @default(cuid())
+  shop      String
+  /// variant | product | collection
+  scope     String
+  targetId  String
+  label     String   @default("")
+  /// Empty = inherit (the rule may only set packSize)
+  threshold String   @default("")
+  /// Reorder in multiples of this (case pack); variant/product only
+  packSize  Int?
+  createdAt DateTime @default(now())
+
+  @@unique([shop, scope, targetId])
+}
+
+/// Current low/out state per inventory item and location key ("all" in sum mode).
+/// Items above their threshold have no row. Also the cache behind the report page.
+model StockState {
+  shop            String
+  inventoryItemId String
+  locationKey     String
+  locationName    String   @default("")
+  variantId       String
+  productId       String
+  title           String
+  sku             String   @default("")
+  supplier        String   @default("")
+  /// low | out
+  level           String
+  /// qty | days
+  reason          String   @default("qty")
+  qty             Float
+  threshold       String   @default("")
+  unitCost        String?
+  soldInPeriod    Float    @default(0)
+  perDay          Float    @default(0)
+  daysLeft        Float?
+  reorderQty      Int      @default(0)
+  packSize        Int      @default(1)
+  avgStock        Float?
+  since           DateTime @default(now())
+  notified        Boolean  @default(false)
+  updatedAt       DateTime @updatedAt
+
+  @@id([shop, inventoryItemId, locationKey])
+  @@index([shop, level])
+}
+
+/// Outbox of alerts; sent when quiet hours / retry pause allow
+model AlertEvent {
+  id              String    @id @default(cuid())
+  shop            String
+  /// low | out | back
+  kind            String
+  inventoryItemId String
+  locationKey     String
+  locationName    String    @default("")
+  title           String
+  sku             String    @default("")
+  supplier        String    @default("")
+  qty             Float
+  threshold       String    @default("")
+  reason          String    @default("qty")
+  daysLeft        Float?
+  createdAt       DateTime  @default(now())
+  sentAt          DateTime?
+  /// Channels that already received it, comma separated (retries skip them)
+  delivered       String    @default("")
+
+  @@index([shop, sentAt])
+}
+
+/// Sales ledger (no customer data): quantity per order and variant
+model SaleLine {
+  shop      String
+  orderId   String
+  variantId String
+  qty       Int
+  createdAt DateTime
+
+  @@id([shop, orderId, variantId])
+  @@index([shop, variantId, createdAt])
+}
+
+/// End-of-day stock per inventory item (selected locations), for average stock and turnover
+model StockDaily {
+  shop            String
+  inventoryItemId String
+  /// Shop-local date YYYY-MM-DD
+  day             String
+  qty             Float
+
+  @@id([shop, inventoryItemId, day])
+}

@@ -1,0 +1,44 @@
+# Configuration for the "Low Stock Alerts" Shopify app.
+# `client_id`, `name`, `application_url` and `[auth]` are filled in by
+# `npm run config:link` (shopify app config link) when you connect the app
+# to your Partner account. Learn more: https://shopify.dev/docs/apps/tools/cli/configuration
+client_id = ""
+name = "Low Stock Alerts"
+embedded = true
+
+[access_scopes]
+# read_inventory: stock levels and cost per item; read_locations: location names;
+# read_orders: sales velocity (last 60 days are available without read_all_orders).
+scopes = "read_products,read_inventory,read_locations,read_orders"
+
+[webhooks]
+api_version = "2026-10"
+
+  # Handled by: /app/routes/webhooks.app.uninstalled.tsx
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/app/uninstalled"
+  topics = ["app/uninstalled"]
+
+  # Handled by: /app/routes/webhooks.app.scopes_update.tsx
+  [[webhooks.subscriptions]]
+  topics = [ "app/scopes_update" ]
+  uri = "/webhooks/app/scopes_update"
+
+  # Re-checks an item as soon as its stock changes at any location.
+  # Handled by: /app/routes/webhooks.inventory_levels.tsx
+  [[webhooks.subscriptions]]
+  topics = [ "inventory_levels/update" ]
+  uri = "/webhooks/inventory_levels"
+
+  # Sales ledger for the forecast (orders webhooks need "Protected customer data
+  # access", level 1, in the Partner Dashboard; the app stores no customer data).
+  # Handled by: /app/routes/webhooks.orders.tsx
+  [[webhooks.subscriptions]]
+  topics = [ "orders/create", "orders/cancelled", "orders/delete" ]
+  uri = "/webhooks/orders"
+
+  # Mandatory compliance topics (required for the App Store).
+  # Handled by: /app/routes/webhooks.compliance.tsx
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/compliance"
+  compliance_topics = ["customers/data_request", "customers/redact", "shop/redact"]
