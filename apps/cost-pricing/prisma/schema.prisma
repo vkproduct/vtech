@@ -1,0 +1,136 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Note that some adapters may set a maximum length for the String type by default, please ensure your strings are long
+// enough when changing adapters.
+// See https://www.prisma.io/docs/orm/reference/prisma-schema-reference#string for more information
+datasource db {
+  provider = "sqlite"
+  url      = "file:dev.sqlite"
+}
+
+model Session {
+  id            String    @id
+  shop          String
+  state         String
+  isOnline      Boolean   @default(false)
+  scope         String?
+  expires       DateTime?
+  accessToken   String
+  userId        BigInt?
+  firstName     String?
+  lastName      String?
+  email         String?
+  accountOwner  Boolean   @default(false)
+  locale        String?
+  collaborator  Boolean?  @default(false)
+  emailVerified Boolean?  @default(false)
+  refreshToken        String?
+  refreshTokenExpires DateTime?
+}
+
+// ---------------------------------------------------------------------------
+// Cost-based pricing
+// ---------------------------------------------------------------------------
+
+/// Per-shop settings
+model ShopSettings {
+  shop                String    @id
+  allowDecrease       Boolean   @default(false)
+  /// keep | keepPercent | clear
+  compareAtMode       String    @default("keep")
+  excludeTag          String    @default("manual-price")
+  autoRecalc          Boolean   @default(false)
+  snapshotInitialized Boolean   @default(false)
+  lastScanAt          DateTime?
+  currencyCode        String    @default("USD")
+  locale              String    @default("en")
+  updatedAt           DateTime  @updatedAt
+}
+
+/// Markup rules; lower position = higher priority, first match wins
+model PricingRule {
+  id            String   @id @default(cuid())
+  shop          String
+  position      Int
+  enabled       Boolean  @default(true)
+  name          String   @default("")
+  /// all | collection | productType | vendor | tag
+  scopeType     String   @default("all")
+  scopeValue    String   @default("")
+  /// human-readable label for scopeValue (collection title)
+  scopeLabel    String   @default("")
+  costMin       String   @default("")
+  costMax       String   @default("")
+  markupPercent String   @default("0")
+  addAmount     String   @default("")
+  rounding      String   @default("")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([shop, position])
+}
+
+/// One recalculation: a preview, an applied run, an auto run, or an undo
+model PricingRun {
+  id           String        @id @default(cuid())
+  shop         String
+  /// manual | auto
+  kind         String
+  /// queued | previewing | previewed | applying | applied | reverting | reverted | failed
+  status       String
+  totalScanned Int           @default(0)
+  changeCount  Int           @default(0)
+  skipCount    Int           @default(0)
+  appliedCount Int           @default(0)
+  failedCount  Int           @default(0)
+  progress     Int           @default(0)
+  error        String?
+  createdAt    DateTime      @default(now())
+  finishedAt   DateTime?
+  appliedAt    DateTime?
+  revertedAt   DateTime?
+  changes      PriceChange[]
+
+  @@index([shop, createdAt])
+}
+
+/// A single variant row of a run; old values are stored exactly as Shopify returned them
+model PriceChange {
+  id               String     @id @default(cuid())
+  runId            String
+  run              PricingRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  variantId        String
+  productId        String
+  productTitle     String
+  variantTitle     String
+  sku              String     @default("")
+  cost             String     @default("")
+  oldPrice         String
+  newPrice         String     @default("")
+  oldCompareAt     String?
+  newCompareAt     String?
+  ruleId           String?
+  /// pending | applied | reverted | failed | skipped
+  status           String
+  /// skip reason or error text
+  reason           String?
+
+  @@index([runId, status])
+}
+
+/// Last known unit cost per variant, used by auto-recalculation
+model CostSnapshot {
+  shop            String
+  variantId       String
+  inventoryItemId String
+  cost            String
+  updatedAt       DateTime @updatedAt
+
+  @@id([shop, variantId])
+  @@index([shop, inventoryItemId])
+}
